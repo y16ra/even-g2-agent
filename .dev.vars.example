@@ -1,0 +1,6 @@
+# Copy to .dev.vars for `wrangler dev` and `wrangler deploy --secrets-file`. Do not commit real values.
+EVEN_AGENT_TOKEN=replace-with-the-token-you-type-into-even-ai
+RESULTS_TOKEN=replace-with-a-different-token-for-the-grok-bot
+UPSTREAM_API_KEY=replace-with-xai-or-openai-api-key
+GROK_WEBHOOK_KEY=replace-with-the-grok-bot-webhook-bearer
+GROK_WEBHOOK_URL=https://api2.cursor.sh/automations/webhook/<your-id>
