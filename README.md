@@ -66,7 +66,7 @@ npm install
 npx wrangler login
 ```
 
-`RESULTS` の KV 名前空間を作り、表示された id を `wrangler.jsonc` のプレースホルダ `<YOUR_KV_NAMESPACE_ID>` に差し替えます。
+このリポジトリの `wrangler.jsonc` には、本番 Worker `even-g2-agent` の KV 名前空間 id が入っています。フォークして自分のアカウントへデプロイするときは、その id を自分の名前空間に差し替えてください。名前空間が無ければ次のコマンドで作り、表示された id を `kv_namespaces` の `id` に入れます。
 
 ```bash
 npx wrangler kv namespace create RESULTS
