@@ -55,8 +55,11 @@ export interface ChatMessage {
 export type RouteMatch =
   | { route: "health" }
   | { route: "chat" }
+  | { route: "chat_probe" }
+  | { route: "models" }
+  | { route: "model"; id: string }
   | { route: "results" }
-  | { route: "method_not_allowed"; allow: "GET" | "POST" }
+  | { route: "method_not_allowed"; allow: "GET" | "POST" | "GET, POST" }
   | { route: "not_found" };
 
 export type UtteranceDecision =
@@ -70,7 +73,21 @@ export function resolveRoute(method: string, pathname: string): RouteMatch {
     return method === "GET" ? { route: "health" } : { route: "method_not_allowed", allow: "GET" };
   }
   if (path === "/v1/chat/completions" || path === "/chat/completions") {
-    return method === "POST" ? { route: "chat" } : { route: "method_not_allowed", allow: "POST" };
+    if (method === "POST") return { route: "chat" };
+    if (method === "GET") return { route: "chat_probe" };
+    return { route: "method_not_allowed", allow: "GET, POST" };
+  }
+  if (path === "/v1/models") {
+    return method === "GET" ? { route: "models" } : { route: "method_not_allowed", allow: "GET" };
+  }
+  const modelMatch = /^\/v1\/models\/([^/]+)$/.exec(path);
+  if (modelMatch?.[1]) {
+    if (method !== "GET") return { route: "method_not_allowed", allow: "GET" };
+    try {
+      return { route: "model", id: decodeURIComponent(modelMatch[1]) };
+    } catch {
+      return { route: "not_found" };
+    }
   }
   if (path === "/results") {
     return method === "POST" ? { route: "results" } : { route: "method_not_allowed", allow: "POST" };

@@ -304,6 +304,67 @@ describe("HTTP routes", () => {
     }
   });
 
+  test("GET /v1/models lists the configured model for an Even probe", async () => {
+    const upstream = installFetch(() => Response.json({}));
+    const handler = createHandler({ fetch: upstream.fetch, now: () => 1_700_000_000_000 });
+    const headers = { authorization: `Bearer ${EVEN_TOKEN}`, "user-agent": "EvenCore/1.0" };
+    const missing = await handler(new Request("https://glasses.example/v1/models", { headers: { "user-agent": "EvenCore/1.0" } }), testEnv());
+    const wrong = await handler(
+      new Request("https://glasses.example/v1/models", { headers: { authorization: "Bearer nope" } }),
+      testEnv(),
+    );
+    const list = await handler(new Request("https://glasses.example/v1/models", { headers }), testEnv());
+    const one = await handler(new Request("https://glasses.example/v1/models/grok-4.7", { headers }), testEnv());
+    const other = await handler(new Request("https://glasses.example/v1/models/openclaw", { headers }), testEnv());
+    const posted = await handler(new Request("https://glasses.example/v1/models", { method: "POST", headers }), testEnv());
+    expect(missing.status).toBe(401);
+    expect(wrong.status).toBe(401);
+    expect(list.status).toBe(200);
+    await expect(list.json()).resolves.toEqual({
+      object: "list",
+      data: [{ id: "grok-4.7", object: "model", created: 1_700_000_000, owned_by: "even-g2-agent" }],
+    });
+    expect(one.status).toBe(200);
+    await expect(one.json()).resolves.toEqual({
+      id: "grok-4.7",
+      object: "model",
+      created: 1_700_000_000,
+      owned_by: "even-g2-agent",
+    });
+    expect(other.status).toBe(404);
+    expect(posted.status).toBe(405);
+    expect(posted.headers.get("allow")).toBe("GET");
+    expect(upstream.calls).toHaveLength(0);
+  });
+
+  test("GET /v1/chat/completions acknowledges the probe and does not run a chat", async () => {
+    const upstream = installFetch(() => Response.json({ choices: [{ message: { content: "should not run" } }] }));
+    const handler = createHandler({ fetch: upstream.fetch, now: () => 1_700_000_000_000 });
+    const probe = await handler(
+      new Request("https://glasses.example/v1/chat/completions", {
+        method: "GET",
+        headers: { authorization: `Bearer ${EVEN_TOKEN}`, "user-agent": "EvenCore/1.0" },
+      }),
+      testEnv(),
+    );
+    const unauthenticated = await handler(new Request("https://glasses.example/v1/chat/completions"), testEnv());
+    const otherMethod = await handler(
+      new Request("https://glasses.example/chat/completions", {
+        method: "PUT",
+        headers: { authorization: `Bearer ${EVEN_TOKEN}` },
+      }),
+      testEnv(),
+    );
+    const posted = await handler(chatRequest("今日の天気は？"), testEnv());
+    expect(probe.status).toBe(200);
+    await expect(probe.json()).resolves.toEqual({ ok: true, object: "chat.completion" });
+    expect(unauthenticated.status).toBe(401);
+    expect(otherMethod.status).toBe(405);
+    expect(otherMethod.headers.get("allow")).toBe("GET, POST");
+    expect(posted.status).toBe(200);
+    expect(upstream.calls).toHaveLength(1);
+  });
+
   test("unknown paths and the wrong method stay out of the chat handler", async () => {
     const handler = createHandler();
     const missing = await handler(new Request("https://glasses.example/v1"), testEnv());
