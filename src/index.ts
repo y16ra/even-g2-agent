@@ -186,6 +186,12 @@ export function createHandler(overrides?: Partial<HandlerDeps>): (request: Reque
         return json(200, { ok: true, service: "even-g2-agent" });
       case "chat":
         return handleChat(request, env, deps, share);
+      case "chat_probe":
+        return handleChatProbe(request, env, deps);
+      case "models":
+        return handleModels(request, env, deps);
+      case "model":
+        return handleModel(request, env, deps, match.id);
       case "results":
         return handleResults(request, env, deps);
       case "method_not_allowed":
@@ -200,22 +206,63 @@ export function createHandler(overrides?: Partial<HandlerDeps>): (request: Reque
   };
 }
 
+async function requireEvenAgent(
+  request: Request,
+  env: AgentEnv,
+  deps: HandlerDeps,
+): Promise<Response | undefined> {
+  const path = new URL(request.url).pathname;
+  if (!env.EVEN_AGENT_TOKEN) {
+    deps.logger("error", "auth_unconfigured", { path });
+    return json(500, errorBody("server auth is not configured", "server_error"));
+  }
+  const provided = bearerToken(request.headers.get("authorization"));
+  const authorized = provided !== "" && (await tokenMatches(provided, env.EVEN_AGENT_TOKEN));
+  if (!authorized) {
+    deps.logger("info", "auth_rejected", { path, reason: provided === "" ? "missing" : "mismatch" });
+    return json(401, errorBody("Unauthorized", "authentication_error"));
+  }
+  return undefined;
+}
+
+function advertisedModelId(env: AgentEnv): string {
+  const configured = env.UPSTREAM_MODEL.trim();
+  return configured || "openclaw";
+}
+
+function modelObject(id: string, nowMs: number): { id: string; object: "model"; created: number; owned_by: "even-g2-agent" } {
+  return { id, object: "model", created: Math.floor(nowMs / 1000), owned_by: "even-g2-agent" };
+}
+
+async function handleModels(request: Request, env: AgentEnv, deps: HandlerDeps): Promise<Response> {
+  const denied = await requireEvenAgent(request, env, deps);
+  if (denied) return denied;
+  const model = modelObject(advertisedModelId(env), deps.now());
+  return json(200, { object: "list", data: [model] });
+}
+
+async function handleModel(request: Request, env: AgentEnv, deps: HandlerDeps, id: string): Promise<Response> {
+  const denied = await requireEvenAgent(request, env, deps);
+  if (denied) return denied;
+  const advertised = advertisedModelId(env);
+  if (id !== advertised) return json(404, errorBody("not found", "not_found"));
+  return json(200, modelObject(advertised, deps.now()));
+}
+
+async function handleChatProbe(request: Request, env: AgentEnv, deps: HandlerDeps): Promise<Response> {
+  const denied = await requireEvenAgent(request, env, deps);
+  if (denied) return denied;
+  return json(200, { ok: true, object: "chat.completion" });
+}
+
 async function handleChat(
   request: Request,
   env: AgentEnv,
   deps: HandlerDeps,
   share: (key: string, produce: () => Promise<Response>) => Promise<Response>,
 ): Promise<Response> {
-  if (!env.EVEN_AGENT_TOKEN) {
-    deps.logger("error", "auth_unconfigured", { path: "/v1/chat/completions" });
-    return json(500, errorBody("server auth is not configured", "server_error"));
-  }
-  const provided = bearerToken(request.headers.get("authorization"));
-  const authorized = provided !== "" && (await tokenMatches(provided, env.EVEN_AGENT_TOKEN));
-  if (!authorized) {
-    deps.logger("info", "auth_rejected", { path: "/v1/chat/completions", reason: provided === "" ? "missing" : "mismatch" });
-    return json(401, errorBody("Unauthorized", "authentication_error"));
-  }
+  const denied = await requireEvenAgent(request, env, deps);
+  if (denied) return denied;
 
   const raw = await readLimitedBody(request);
   if (raw === "too_large") return json(413, errorBody("body too large", "invalid_request_error"));

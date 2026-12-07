@@ -11,8 +11,11 @@ Even Realities G2 の Even AI に登録する、OpenAI 互換の Cloudflare Work
 | メソッド | パス | 認証 | 役割 |
 | --- | --- | --- | --- |
 | `GET` | `/health` | なし | 生存確認 |
+| `GET` | `/v1/models` | `EVEN_AGENT_TOKEN` | モデル一覧。Even アプリの死活確認がここを叩く |
+| `GET` | `/v1/models/:id` | `EVEN_AGENT_TOKEN` | そのモデル。id が `UPSTREAM_MODEL` と違うときは 404 |
+| `GET` | `/v1/chat/completions` | `EVEN_AGENT_TOKEN` | 死活確認。上流は呼ばず、短い JSON を返す |
 | `POST` | `/v1/chat/completions` | `EVEN_AGENT_TOKEN` | Even AI が呼ぶ本体 |
-| `POST` | `/chat/completions` | `EVEN_AGENT_TOKEN` | 上と同じ |
+| `POST` | `/chat/completions` | `EVEN_AGENT_TOKEN` | 上と同じ。`GET` も死活確認 |
 | `POST` | `/results` | `RESULTS_TOKEN` | Grok Bot が結果を書き戻す |
 
 Even アプリは、Agent Configuration に入れた URL をそのまま POST します。パスは足しません。登録する URL は `https://<worker>.workers.dev/v1/chat/completions` のように、パスまで含めてください。
