@@ -36,8 +36,9 @@
   "kv_namespaces": [
     {
       "binding": "RESULTS",
-      // Replace with the id printed by `npx wrangler kv namespace create RESULTS`.
-      "id": "<YOUR_KV_NAMESPACE_ID>"
+      // Production namespace for the even-g2-agent Worker.
+      // Forks must replace this id with their own (`npx wrangler kv namespace create RESULTS`).
+      "id": "bd205c9d801445ff8b4b087933915b48"
     }
   ]
 }
